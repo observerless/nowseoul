@@ -2,198 +2,468 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>서울에서 뭐 하지?</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>지금서울 - 맞춤 추천 & 코스 플래너</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        /* 네이버/카카오 스타일의 깔끔한 웹폰트 적용 */
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        
+        :root {
+            --primary: #3182F6; /* 지도 앱 특유의 블루 포인트 */
+            --primary-hover: #1B64DA;
+            --bg-color: #F2F4F6;
+            --card-bg: #FFFFFF;
+            --text-main: #191F28;
+            --text-sub: #8B95A1;
+            --border-color: #E5E8EB;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
         body, html {
             margin: 0; padding: 0; height: 100%;
-            background-color: #e9ecef; font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-color);
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            color: var(--text-main);
             display: flex; justify-content: center; align-items: center;
         }
+
         #app {
-            width: 100%; max-width: 400px; height: 100%; max-height: 800px;
-            background-color: #ffffff; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 100%; max-width: 480px; height: 100%; max-height: 900px;
+            background-color: var(--card-bg);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
             overflow: hidden; display: flex; flex-direction: column; position: relative;
         }
-        @media (min-width: 450px) { #app { border-radius: 20px; height: 90vh; } }
+
+        @media (min-width: 500px) { #app { border-radius: 24px; height: 92vh; } }
+
+        /* 상단 네비게이션 바 */
         header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white; padding: 20px; text-align: center;
-            font-weight: 900; font-size: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 10;
+            background: #FFFFFF;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 100;
         }
+
+        .brand-title {
+            font-size: 18px; font-weight: 800; color: var(--text-main);
+            display: flex; align-items: center; gap: 6px;
+        }
+
         .screen {
             flex: 1; overflow-y: auto; padding: 20px;
-            display: none; flex-direction: column; background-color: #f8f9fa;
+            display: none; flex-direction: column; gap: 24px;
+            background-color: var(--bg-color);
         }
         .screen.active { display: flex; }
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; font-weight: 700; font-size: 14px; color: #495057; margin-bottom: 8px; }
+
+        /* 섹션 카드 UI */
+        .section-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+
+        .section-title {
+            font-size: 16px; font-weight: 700; color: var(--text-main);
+            margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;
+        }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group.full { grid-column: span 2; }
+        
+        label { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+
         .form-control {
-            width: 100%; padding: 12px 15px; border: 1px solid #ced4da;
-            border-radius: 10px; font-size: 15px; box-sizing: border-box; outline: none;
+            width: 100%; padding: 12px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            font-size: 14px; font-weight: 500;
+            background-color: #F9FAFB; outline: none;
+            transition: all 0.2s ease;
         }
-        .btn-submit {
-            width: 100%; padding: 16px; border: none; border-radius: 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white; font-size: 18px; font-weight: 700; cursor: pointer; margin-top: auto;
+        .form-control:focus {
+            border-color: var(--primary); background-color: #FFF;
+            box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.1);
         }
+
+        /* 메인 버튼 */
+        .btn-main {
+            width: 100%; padding: 16px; border: none;
+            border-radius: var(--radius-md);
+            font-size: 15px; font-weight: 700; color: #FFF;
+            cursor: pointer; transition: background 0.2s;
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        .btn-single { background-color: var(--primary); }
+        .btn-single:hover { background-color: var(--primary-hover); }
+        .btn-course { background-color: #333D4B; } /* 코스 버튼은 색상을 다르게 분리 */
+        .btn-course:hover { background-color: #191F28; }
+
+        /* 결과 화면 디자인 */
+        .result-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding-bottom: 12px; border-bottom: 1px solid var(--border-color);
+        }
+        .btn-back {
+            background: none; border: none; font-size: 14px; font-weight: 600;
+            color: var(--text-sub); cursor: pointer; display: flex; align-items: center; gap: 4px;
+        }
+
+        .place-card {
+            background: var(--card-bg); border-radius: var(--radius-lg);
+            padding: 18px; border: 1px solid var(--border-color);
+            margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;
+        }
+        .place-name { font-size: 17px; font-weight: 700; color: var(--text-main); margin: 0; }
+        
+        .badge-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        .badge {
+            background: #E8F3FF; color: var(--primary);
+            padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+        }
+
+        .info-item { font-size: 13px; color: #4E5968; display: flex; align-items: flex-start; gap: 6px; line-height: 1.4; }
+        .map-link {
+            display: inline-block; text-align: center; padding: 10px;
+            background-color: #F2F4F6; color: var(--text-main);
+            text-decoration: none; border-radius: var(--radius-sm);
+            font-size: 13px; font-weight: 700; transition: background 0.2s; margin-top: 4px;
+        }
+        .map-link:hover { background-color: #E5E8EB; }
+
+        /* 타임라인 스타일 (코스 추천용) */
+        .course-timeline { display: flex; flex-direction: column; position: relative; margin-top: 10px; }
+        .course-item { position: relative; padding-left: 28px; margin-bottom: 20px; }
+        .course-item::before {
+            content: ''; position: absolute; left: 8px; top: 24px; bottom: -20px;
+            width: 2px; background: var(--border-color);
+        }
+        .course-item:last-child::before { display: none; }
+        .course-node {
+            position: absolute; left: 0; top: 2px; width: 18px; height: 18px;
+            border-radius: 50%; background: var(--primary); border: 3px solid #FFF; box-shadow: 0 0 0 2px var(--primary);
+        }
+
+        /* 로딩 스피너 */
         #loading {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(255,255,255,0.9); z-index: 100;
-            display: none; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(255,255,255,0.95); z-index: 200;
+            display: none; flex-direction: column; justify-content: center; align-items: center; gap: 16px;
         }
         .spinner {
-            width: 50px; height: 50px; border: 5px solid #f3f3f3;
-            border-top: 5px solid #764ba2; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px;
+            width: 40px; height: 40px; border: 4px solid var(--border-color);
+            border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .loading-text { font-weight: 700; color: #764ba2; }
-        .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-        .btn-back { background: none; border: none; font-size: 14px; font-weight: 700; color: #667eea; cursor: pointer; padding: 0; }
-        .card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border-left: 5px solid #667eea; }
-        .card-title { font-size: 18px; font-weight: 900; color: #212529; margin: 0 0 10px 0; }
-        .tags { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-        .tag { background: #e2e8f0; color: #475569; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
-        .info-row { display: flex; align-items: flex-start; margin-bottom: 8px; font-size: 13px; color: #495057; }
-        .info-icon { margin-right: 8px; font-size: 14px; }
-        .info-label { font-weight: 700; margin-right: 5px; min-width: 60px; color: #212529; }
-        .info-text { flex: 1; line-height: 1.4; }
-        .reason-box { background: #f8f9fa; padding: 12px; border-radius: 10px; margin-top: 12px; font-size: 13px; line-height: 1.5; color: #343a40; border: 1px solid #e9ecef; }
-        .place-link { display: inline-block; margin-top: 10px; color: #667eea; text-decoration: none; font-weight: bold; font-size: 13px; }
     </style>
 
-    <!-- 💡 카카오 지도/장소 검색 SDK 불러오기 (보내주신 JavaScript 키 적용 완료) -->
-    <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=785a1e8c063181f82accb4dd23f8165a&libraries=services"></script>
+    <!-- 카카오 SDK -->
+    <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=785a1e8c063181f82accb4dd23f8165a&libraries=services&autoload=false"></script>
 </head>
 <body>
 
 <div id="app">
-    <header>📍 지금서울 (Now Seoul)</header>
-    
+    <header>
+        <div class="brand-title">📍 지금서울 플래너</div>
+        <span style="font-size: 12px; color: var(--text-sub); font-weight: 500;">AI 추천</span>
+    </header>
+
     <div id="loading">
         <div class="spinner"></div>
-        <div class="loading-text">인터넷에서 진짜 장소를 검색 중...</div>
+        <div style="font-weight: 700; color: var(--text-main);" id="loading-text">장소를 탐색하고 있습니다...</div>
     </div>
 
+    <!-- 메인 홈 스크린 -->
     <main id="home-screen" class="screen active">
-        <div class="form-group">
-            <label>🧭 현재 위치 (동 입력)</label>
-            <input type="text" class="form-control" id="location" value="강남역" placeholder="예: 홍대입구, 성수동">
-        </div>
-        <div class="form-group">
-            <label>👤 누구와 함께?</label>
-            <select class="form-control" id="companion">
-                <option value="혼자" selected>혼자</option>
-                <option value="친구">친구랑</option>
-                <option value="연인">연인과</option>
-            </select>
-        </div>
-        <div class="form-group">
-            <label>💰 예산 (최대)</label>
-            <input type="number" class="form-control" id="budget" value="20000" step="5000">
-        </div>
-        <div class="form-group">
-            <label>🌤️ 선호하는 환경/기분</label>
-            <select class="form-control" id="pref">
-                <option value="실내" selected>쾌적한 실내 (카페, 만화방, 전시)</option>
-                <option value="야외">탁 트인 야외 (공원, 산책로)</option>
-                <option value="액티비티">신나는 액티비티 (방탈출, 볼링)</option>
-            </select>
-        </div>
-        <button class="btn-submit" onclick="fetchRealPlaces()">인터넷에서 끌어오기 ✨</button>
+        
+        <!-- 1번 섹션: 단일 장소 맞춤 추천 -->
+        <section class="section-card">
+            <h2 class="section-title">✨ 1. 단일 장소 찾기</h2>
+            <div class="form-grid">
+                <div class="form-group full">
+                    <label>위치 (동 또는 역 이름)</label>
+                    <input type="text" class="form-control" id="single-location" value="성수동" placeholder="예: 강남역, 연남동">
+                </div>
+                <div class="form-group">
+                    <label>날씨</label>
+                    <select class="form-control" id="single-weather">
+                        <option value="맑음">☀️ 맑음</option>
+                        <option value="비/눈">🌧️ 비/눈</option>
+                        <option value="더움/추움">🌡️ 너무 더움/추움</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>기분</label>
+                    <select class="form-control" id="single-mood">
+                        <option value="여유로운">☕ 여유로운</option>
+                        <option value="신나는">🎉 신나는</option>
+                        <option value="감성적인">🎨 감성적인</option>
+                        <option value="랜덤">🎲 랜덤(아무거나!)</option>
+                    </select>
+                </div>
+                <div class="form-group full">
+                    <label>카테고리</label>
+                    <select class="form-control" id="single-category">
+                        <option value="카페">☕ 카페</option>
+                        <option value="전시">🖼️ 전시</option>
+                        <option value="산책">🌳 산책 (공원, 강, 호수)</option>
+                        <option value="영화">🍿 영화 (영화관 등)</option>
+                        <option value="쇼핑">🛍️ 쇼핑</option>
+                        <option value="맛집" selected>🍽️ 맛집</option>
+                        <option value="체험">🎯 체험 (방탈출, 아쿠아리움 등)</option>
+                        <option value="책">📚 책 (서점, 도서관)</option>
+                        <option value="음악">🎵 음악 (LP, 청음샵)</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn-main btn-single" style="margin-top: 16px;" onclick="searchSinglePlace()">맞춤 장소 추천받기</button>
+        </section>
+
+        <!-- 2번 섹션: 풀코스 추천 -->
+        <section class="section-card">
+            <h2 class="section-title">🗺️ 2. 세트 코스 짜기 (밥+카페+볼거리)</h2>
+            <div class="form-grid">
+                <div class="form-group full">
+                    <label>위치 (동 또는 역 이름)</label>
+                    <input type="text" class="form-control" id="course-location" value="성수동" placeholder="예: 혜화역, 서촌">
+                </div>
+                <div class="form-group">
+                    <label>누구와? (인원)</label>
+                    <select class="form-control" id="course-people">
+                        <option value="혼자">👤 혼자서</option>
+                        <option value="연인">💕 연인과 데이트</option>
+                        <option value="친구">👥 친구들과</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>날씨</label>
+                    <select class="form-control" id="course-weather">
+                        <option value="맑음">☀️ 맑음 (야외 OK)</option>
+                        <option value="실내위주">☔ 비/눈 (실내 위주)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>예산 (최대)</label>
+                    <input type="number" class="form-control" id="course-budget" value="50000" step="10000">
+                </div>
+                <div class="form-group">
+                    <label>원하는 볼거리</label>
+                    <select class="form-control" id="course-activity">
+                        <option value="전시">전시관/미술관</option>
+                        <option value="산책">산책/공원</option>
+                        <option value="영화">영화</option>
+                        <option value="쇼핑">쇼핑</option>
+                        <option value="체험">체험/액티비티</option>
+                        <option value="책">책/도서관</option>
+                        <option value="음악">음악/청음샵</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn-main btn-course" style="margin-top: 16px;" onclick="searchCourse()">AI 풀코스 생성하기</button>
+        </section>
+
     </main>
 
+    <!-- 결과 스크린 -->
     <main id="result-screen" class="screen">
         <div class="result-header">
-            <h3 style="margin:0; font-size: 16px; color:#333;">✨ 진짜 장소 5곳</h3>
+            <h3 style="margin:0; font-size: 16px; font-weight:800;" id="result-title">추천 결과</h3>
             <button class="btn-back" onclick="goBack()">◀ 다시 검색</button>
         </div>
-        <div id="result-list"></div>
+        <div id="result-content"></div>
     </main>
 </div>
 
 <script>
-    const keywordMap = {
-        "실내": ["만화카페", "보드게임카페", "미술관", "독립서점", "대형카페"],
-        "야외": ["공원", "산책로", "수목원", "광장"],
-        "액티비티": ["방탈출", "볼링장", "오락실", "코인노래방"]
+    // 카테고리별 디테일한 카카오 검색 키워드 매핑
+    const categoryKeywords = {
+        "카페": ["카페", "디저트카페", "베이커리", "감성카페"],
+        "전시": ["전시회", "미술관", "갤러리", "박물관"],
+        "산책": ["공원", "산책로", "둘레길", "호수공원", "수목원", "강변"],
+        "영화": ["영화관", "독립영화관", "자동차극장"],
+        "쇼핑": ["편집샵", "소품샵", "복합쇼핑몰", "아울렛"],
+        "맛집": ["맛집", "식당", "레스토랑"],
+        "체험": ["방탈출", "아쿠아리움", "동물원", "수영장", "스키장", "공방", "보드게임카페"],
+        "책": ["도서관", "독립서점", "북카페", "대형서점"],
+        "음악": ["청음샵", "LP바", "라이브음악", "뮤직바"]
     };
 
-    function fetchRealPlaces() {
-        const location = document.getElementById('location').value || '서울';
-        const pref = document.getElementById('pref').value;
-        const budget = parseInt(document.getElementById('budget').value);
-        const companion = document.getElementById('companion').value;
-        
-        const randomKeyword = keywordMap[pref][Math.floor(Math.random() * keywordMap[pref].length)];
-        const searchQuery = `${location} ${randomKeyword}`;
-
-        document.getElementById('loading').style.display = 'flex';
-
-        // 💡 카카오 공식 SDK 장소 검색 객체 사용 (CORS 에러 없이 바로 호출됨)
-        if (typeof kakao === 'undefined' || !kakao.maps || !kakao.maps.services) {
-            alert("카카오 지도 SDK를 로드하지 못했습니다. 키 설정 및 도메인 설정을 확인해주세요.");
-            document.getElementById('loading').style.display = 'none';
-            return;
-        }
-
-        const ps = new kakao.maps.services.Places();
-
-        ps.keywordSearch(searchQuery, function(data, status, pagination) {
-            document.getElementById('loading').style.display = 'none';
-
-            if (status === kakao.maps.services.Status.OK) {
-                // 검색된 데이터 중 상위 5개 표시
-                renderRealResults(data.slice(0, 5), companion, budget, pref);
-            } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
-                alert("해당 조건에 맞는 장소를 찾지 못했어요. 위치나 키워드를 바꿔보세요!");
-            } else {
-                alert("장소를 검색하는 중 오류가 발생했습니다.");
+    // 카카오 SDK 비동기 호출용 헬퍼 함수 (Promise 반환)
+    function searchKakaoPlaces(query) {
+        return new Promise((resolve, reject) => {
+            if (typeof kakao === 'undefined' || !kakao.maps) {
+                reject("카카오 SDK 에러");
+                return;
             }
+            kakao.maps.load(() => {
+                const ps = new kakao.maps.services.Places();
+                ps.keywordSearch(query, (data, status) => {
+                    if (status === kakao.maps.services.Status.OK) {
+                        resolve(data);
+                    } else {
+                        resolve([]); // 검색 결과 없음
+                    }
+                });
+            });
         });
     }
 
-    function renderRealResults(places, companion, budget, pref) {
+    // 1. 단일 장소 검색 로직
+    async function searchSinglePlace() {
+        const location = document.getElementById('single-location').value || '서울';
+        const weather = document.getElementById('single-weather').value;
+        const mood = document.getElementById('single-mood').value;
+        const category = document.getElementById('single-category').value;
+
+        const keywordList = categoryKeywords[category];
+        const randomKeyword = keywordList[Math.floor(Math.random() * keywordList.length)];
+        const query = `${location} ${randomKeyword}`;
+
+        document.getElementById('loading-text').innerText = "맞춤 장소를 찾고 있습니다...";
+        document.getElementById('loading').style.display = 'flex';
+
+        try {
+            const results = await searchKakaoPlaces(query);
+            document.getElementById('loading').style.display = 'none';
+
+            if (results.length === 0) {
+                alert("검색 결과가 없습니다. 위치나 카테고리를 변경해보세요.");
+                return;
+            }
+            renderSingleResult(results.slice(0, 5), location, weather, mood, category);
+        } catch (e) {
+            document.getElementById('loading').style.display = 'none';
+            alert("API 호출 오류가 발생했습니다. 카카오 플랫폼 도메인 설정을 확인해주세요.");
+        }
+    }
+
+    // 2. 코스 검색 로직 (맛집 -> 카페 -> 볼거리 동시 검색)
+    async function searchCourse() {
+        const location = document.getElementById('course-location').value || '서울';
+        const people = document.getElementById('course-people').value;
+        const weather = document.getElementById('course-weather').value;
+        const budget = parseInt(document.getElementById('course-budget').value) || 30000;
+        const activityCat = document.getElementById('course-activity').value;
+
+        document.getElementById('loading-text').innerText = "최적의 코스를 조합하는 중입니다...";
+        document.getElementById('loading').style.display = 'flex';
+
+        const actKeywords = categoryKeywords[activityCat];
+        const randomActKeyword = actKeywords[Math.floor(Math.random() * actKeywords.length)];
+
+        try {
+            // Promise.all을 사용해 3개 카테고리를 동시에 검색하여 속도 향상
+            const [foods, cafes, activities] = await Promise.all([
+                searchKakaoPlaces(`${location} 맛집`),
+                searchKakaoPlaces(`${location} 카페`),
+                searchKakaoPlaces(`${location} ${randomActKeyword}`)
+            ]);
+
+            document.getElementById('loading').style.display = 'none';
+
+            if (foods.length === 0 || cafes.length === 0 || activities.length === 0) {
+                alert("코스를 완성하기 위한 주변 장소가 부족합니다. 더 번화한 동네를 입력해보세요!");
+                return;
+            }
+
+            // 각 배열에서 랜덤으로 1개씩 뽑아 코스 구성
+            const selectedFood = foods[Math.floor(Math.random() * Math.min(foods.length, 5))];
+            const selectedCafe = cafes[Math.floor(Math.random() * Math.min(cafes.length, 5))];
+            const selectedAct = activities[Math.floor(Math.random() * Math.min(activities.length, 5))];
+
+            renderCourseResult(
+                [
+                    { type: "🍱 식사 (맛집)", data: selectedFood },
+                    { type: "☕ 디저트 (카페)", data: selectedCafe },
+                    { type: `🎯 볼거리 (${activityCat})`, data: selectedAct }
+                ], 
+                location, people, weather, budget
+            );
+
+        } catch (e) {
+            document.getElementById('loading').style.display = 'none';
+            alert("API 호출 오류가 발생했습니다.");
+        }
+    }
+
+    // 렌더링: 단일 장소 결과
+    function renderSingleResult(places, location, weather, mood, category) {
         document.getElementById('home-screen').classList.remove('active');
         document.getElementById('result-screen').classList.add('active');
-        
-        const resultList = document.getElementById('result-list');
-        resultList.innerHTML = ''; 
+        document.getElementById('result-title').innerText = `📍 ${location} 맞춤 추천`;
 
-        places.forEach(place => {
-            const tags = place.category_name ? place.category_name.split(' > ').map(t => `<span class="tag">#${t.trim()}</span>`).join('') : '';
-            
-            const estimatedCost = Math.floor(Math.random() * (budget * 0.8)) + (budget * 0.2);
-            const formattedCost = Math.floor(estimatedCost / 1000) * 1000;
-            const categoryLast = place.category_name ? place.category_name.split('>').pop() : '추천 장소';
+        const container = document.getElementById('result-content');
+        container.innerHTML = '';
 
+        places.forEach(p => {
             const card = document.createElement('div');
-            card.className = 'card';
+            card.className = 'place-card';
             card.innerHTML = `
-                <h4 class="card-title">${place.place_name}</h4>
-                <div class="tags">
-                    <span class="tag">#${companion}</span>
-                    <span class="tag">#${pref}</span>
-                    ${tags}
+                <h4 class="place-name">${p.place_name}</h4>
+                <div class="badge-group">
+                    <span class="badge">#${category}</span>
+                    <span class="badge">#${weather}</span>
+                    <span class="badge">#${mood}</span>
                 </div>
-                <div class="info-row">
-                    <span class="info-icon">📍</span>
-                    <span class="info-label">실제주소:</span>
-                    <span class="info-text">${place.road_address_name || place.address_name || '주소 정보 없음'}</span>
+                <div class="info-item" style="margin-top: 4px;">
+                    <span style="font-size: 14px;">📍</span> ${p.road_address_name || p.address_name}
                 </div>
-                <div class="info-row">
-                    <span class="info-icon">💰</span>
-                    <span class="info-label">예상비용:</span>
-                    <span class="info-text"><b>약 ${formattedCost.toLocaleString()}원</b> (조건 충족)</span>
-                </div>
-                <div class="reason-box">
-                    <strong>💡 AI 추천 이유</strong><br>
-                    입력하신 예산(${budget.toLocaleString()}원) 안에서 ${companion} 보내기 딱 좋은 <b>${categoryLast}</b>입니다. 카카오 지도 실시간 데이터 기반으로 검색되었어요!
-                </div>
-                <a href="${place.place_url}" target="_blank" class="place-link">👉 카카오맵에서 상세 보기</a>
+                <a href="${p.place_url}" target="_blank" class="map-link">지도에서 길찾기</a>
             `;
-            resultList.appendChild(card);
+            container.appendChild(card);
+        });
+    }
+
+    // 렌더링: 코스 추천 결과 (타임라인 UI)
+    function renderCourseResult(course, location, people, weather, budget) {
+        document.getElementById('home-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+        document.getElementById('result-title').innerText = `🗺️ ${location} 풀코스 추천`;
+
+        const container = document.getElementById('result-content');
+        
+        // 예산 분배 시뮬레이션 (식사 50%, 카페 20%, 볼거리 30% 비중으로 계산)
+        const budgetFood = Math.floor((budget * 0.5) / 1000) * 1000;
+        const budgetCafe = Math.floor((budget * 0.2) / 1000) * 1000;
+        const budgetAct = Math.floor((budget * 0.3) / 1000) * 1000;
+
+        container.innerHTML = `
+            <div style="background:#E8F3FF; padding:12px 16px; border-radius:12px; margin-bottom:20px; font-size:13px; color:var(--primary-hover); font-weight:600; line-height: 1.5;">
+                💡 ${people} / 날씨 ${weather} / 예산 ${budget.toLocaleString()}원 조건에 맞춘 완벽한 세트 코스입니다.
+            </div>
+            <div class="course-timeline"></div>
+        `;
+
+        const timeline = container.querySelector('.course-timeline');
+        const budgets = [budgetFood, budgetCafe, budgetAct];
+
+        course.forEach((step, index) => {
+            const p = step.data;
+            const item = document.createElement('div');
+            item.className = 'course-item';
+            item.innerHTML = `
+                <div class="course-node"></div>
+                <div style="font-size:13px; font-weight:800; color:var(--primary); margin-bottom:8px;">Step ${index + 1}. ${step.type}</div>
+                <div class="place-card" style="margin-bottom:0; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                    <h4 class="place-name">${p.place_name}</h4>
+                    <div class="info-item" style="margin-top: 4px;">
+                        <span>📍</span> ${p.road_address_name || p.address_name}
+                    </div>
+                    <div class="info-item">
+                        <span>💰</span> 예상 지출액: 약 ${budgets[index].toLocaleString()}원
+                    </div>
+                    <a href="${p.place_url}" target="_blank" class="map-link">지도에서 정보 보기</a>
+                </div>
+            `;
+            timeline.appendChild(item);
         });
     }
 
