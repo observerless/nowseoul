@@ -10,7 +10,7 @@
         :root {
             --primary: #3182F6;
             --primary-hover: #1B64DA;
-            --bg-color: #e9ecef;
+            --bg-color: #F2F4F6;
             --card-bg: #FFFFFF;
             --text-main: #191F28;
             --text-sub: #8B95A1;
@@ -19,209 +19,221 @@
 
         body, html {
             margin: 0; padding: 0; width: 100%; height: 100%;
-            background-color: var(--bg-color);
-            font-family: 'Pretendard', sans-serif;
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            overflow: hidden; /* 스크롤 방지 */
         }
 
-        /* 전체 앱 틀 */
-        #app {
-            width: 100%; height: 100%; max-width: 480px; margin: 0 auto;
-            background-color: var(--card-bg);
-            position: relative; overflow: hidden;
-            box-shadow: 0 0 20px rgba(0,0,0,0.1);
-        }
-
-        /* 배경 지도 */
+        /* 배경 지도 (전체 화면 꽉 차게) */
         #map {
             position: absolute; top: 0; left: 0;
             width: 100%; height: 100%; z-index: 1;
         }
 
-        /* 상단 플로팅 헤더 */
-        header {
-            position: absolute; top: 16px; left: 16px; right: 16px;
-            background: rgba(255, 255, 255, 0.95);
-            padding: 15px 20px; border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            font-size: 16px; font-weight: 800; color: var(--text-main);
-            z-index: 10;
+        /* UI 패널 (PC는 좌측 사이드바, 모바일은 하단 바텀시트) */
+        #ui-panel {
+            position: absolute; z-index: 10;
+            background: var(--card-bg);
+            display: flex; flex-direction: column;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+            transition: all 0.3s ease;
         }
 
-        /* 바텀 시트 (하단 UI) */
-        .bottom-sheet {
-            position: absolute; bottom: 0; left: 0; width: 100%;
-            height: 55%; min-height: 400px;
-            background: var(--card-bg);
-            border-radius: 24px 24px 0 0;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
-            z-index: 20; display: flex; flex-direction: column;
+        /* 💻 PC 웹 화면 (화면 너비 768px 이상) */
+        @media (min-width: 768px) {
+            #ui-panel {
+                top: 0; left: 0; width: 400px; height: 100%;
+                border-radius: 0; border-right: 1px solid var(--border-color);
+            }
+            .drag-handle { display: none; } /* PC에선 드래그 핸들 숨김 */
+        }
+
+        /* 📱 모바일 앱 화면 (화면 너비 767px 이하) */
+        @media (max-width: 767px) {
+            #ui-panel {
+                bottom: 0; left: 0; width: 100%; height: 60%;
+                border-radius: 24px 24px 0 0;
+            }
+            .drag-handle {
+                width: 40px; height: 5px; background: #D1D6DB;
+                border-radius: 10px; margin: 12px auto;
+            }
+        }
+
+        /* 헤더 (타이틀) */
+        header {
+            padding: 20px 20px 10px 20px;
+            font-size: 18px; font-weight: 800; color: var(--text-main);
         }
 
         /* 탭 메뉴 */
-        .tabs { display: flex; border-bottom: 1px solid var(--border-color); }
+        .tabs { display: flex; border-bottom: 1px solid var(--border-color); margin: 0 20px; }
         .tab {
-            flex: 1; text-align: center; padding: 15px 0;
+            flex: 1; text-align: center; padding: 12px 0;
             font-size: 15px; font-weight: 700; color: var(--text-sub);
             cursor: pointer; border-bottom: 3px solid transparent;
         }
         .tab.active { color: var(--text-main); border-bottom-color: var(--primary); }
 
-        /* 컨텐츠 영역 */
+        /* 컨텐츠 스크롤 영역 */
         .content-area {
             flex: 1; overflow-y: auto; padding: 20px;
             display: none; flex-direction: column; gap: 15px;
         }
-        .content-area.active { display: block; } /* display를 block으로 변경하여 안정성 확보 */
+        .content-area.active { display: flex; }
 
-        /* 폼 디자인 */
-        .form-group { margin-bottom: 15px; }
-        label { display: block; font-size: 13px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px; }
+        /* 입력 폼 디자인 */
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        label { font-size: 13px; font-weight: 700; color: var(--text-sub); }
         .form-control {
             width: 100%; padding: 12px; border: 1px solid var(--border-color);
-            border-radius: 8px; font-size: 14px; box-sizing: border-box;
-            background-color: #F9FAFB;
+            border-radius: 8px; font-size: 14px; background-color: #F9FAFB; outline: none;
         }
+        .form-control:focus { border-color: var(--primary); background-color: #FFF; }
 
+        /* 메인 버튼 */
         .btn-main {
-            width: 100%; padding: 15px; border: none; border-radius: 8px;
-            font-size: 15px; font-weight: 700; color: #FFF; cursor: pointer;
-            margin-top: 10px;
+            width: 100%; padding: 16px; border: none; border-radius: 12px;
+            font-size: 15px; font-weight: 700; color: #FFF; cursor: pointer; margin-top: 10px;
         }
         .btn-single { background-color: var(--primary); }
         .btn-course { background-color: #333D4B; }
 
-        /* 결과 리스트 UI */
-        .result-header { display: flex; justify-content: space-between; margin-bottom: 15px; }
+        /* 검색 결과 리스트 */
+        .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
         .btn-back {
             background: #F2F4F6; border: none; padding: 8px 12px; border-radius: 8px;
-            font-size: 13px; font-weight: 600; cursor: pointer;
+            font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text-main);
         }
         .place-card {
-            background: #FFF; border-radius: 12px; padding: 15px;
-            border: 1px solid var(--border-color); margin-bottom: 10px;
+            background: #FFF; border-radius: 12px; padding: 16px;
+            border: 1px solid var(--border-color); margin-bottom: 12px;
         }
-        .place-name { font-size: 16px; font-weight: 700; margin: 0 0 5px 0; color: var(--primary); }
+        .place-name { font-size: 16px; font-weight: 700; margin: 0 0 6px 0; color: var(--text-main); }
+        .info-item { font-size: 13px; color: #4E5968; margin-bottom: 4px; }
         
-        /* 커스텀 마커(지도 위) */
+        /* 💡 카카오맵 바로가기 버튼 추가 */
+        .map-link {
+            display: block; text-align: center; margin-top: 12px; padding: 10px;
+            background-color: #E8F3FF; color: var(--primary); text-decoration: none;
+            border-radius: 8px; font-size: 13px; font-weight: 700; transition: background 0.2s;
+        }
+        .map-link:hover { background-color: #D0E4FF; }
+
+        /* 커스텀 마커(지도 위 핀) */
         .custom-marker {
             background-color: var(--primary); color: white;
-            padding: 5px 10px; border-radius: 15px; font-weight: 700; font-size: 12px;
-            border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            padding: 6px 12px; border-radius: 20px; font-weight: 700; font-size: 13px;
+            border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); white-space: nowrap;
         }
         .custom-marker.course { background-color: #333D4B; }
 
+        /* 로딩 화면 */
         #loading {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(255,255,255,0.8); z-index: 100;
-            display: none; justify-content: center; align-items: center; font-weight: bold;
+            background: rgba(255,255,255,0.85); z-index: 100;
+            display: none; flex-direction: column; justify-content: center; align-items: center; font-weight: 700; color: var(--primary);
         }
+        .spinner { width: 40px; height: 40px; border: 4px solid #E5E8EB; border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 10px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 
-    <!-- 카카오 SDK (가장 안정적인 방식) -->
+    <!-- 카카오 지도 SDK -->
     <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=785a1e8c063181f82accb4dd23f8165a&libraries=services"></script>
 </head>
 <body>
 
-<div id="app">
-    <header>📍 지금서울 플래너</header>
+<!-- 배경 지도 -->
+<div id="map"></div>
+<div id="loading"><div class="spinner"></div>데이터 탐색 중...</div>
 
-    <!-- 배경 지도 영역 -->
-    <div id="map"></div>
+<!-- PC 좌측 / 모바일 하단 패널 -->
+<div id="ui-panel">
+    <div class="drag-handle"></div>
+    <header>📍 지금서울 지도</header>
+    
+    <div class="tabs" id="main-tabs">
+        <div class="tab active" onclick="switchTab('single')">장소 추천</div>
+        <div class="tab" onclick="switchTab('course')">세트 코스</div>
+    </div>
 
-    <div id="loading">데이터를 불러오는 중입니다...</div>
-
-    <!-- 바텀 시트 영역 -->
-    <div class="bottom-sheet">
-        <!-- 탭 -->
-        <div class="tabs" id="main-tabs">
-            <div class="tab active" onclick="switchTab('single')">단일 추천</div>
-            <div class="tab" onclick="switchTab('course')">코스 짜기</div>
+    <!-- 1. 단일 추천 폼 -->
+    <div id="form-single" class="content-area active">
+        <div class="form-group">
+            <label>위치 (동/역)</label>
+            <input type="text" class="form-control" id="single-location" value="성수동">
         </div>
-
-        <!-- 1. 단일 장소 추천 폼 -->
-        <div id="form-single" class="content-area active">
-            <div class="form-group">
-                <label>위치 (동/역)</label>
-                <input type="text" class="form-control" id="single-location" value="성수동">
-            </div>
-            <div class="form-group">
-                <label>카테고리</label>
-                <select class="form-control" id="single-category">
-                    <option value="카페">카페</option>
-                    <option value="전시">전시</option>
-                    <option value="산책">산책 (공원/강)</option>
-                    <option value="영화">영화</option>
-                    <option value="쇼핑">쇼핑</option>
-                    <option value="맛집" selected>맛집</option>
-                    <option value="체험">체험 (방탈출/공방)</option>
-                    <option value="책">책 (서점/도서관)</option>
-                    <option value="음악">음악 (LP/청음샵)</option>
-                </select>
-            </div>
-            <button class="btn-main btn-single" onclick="searchSinglePlace()">지도에서 장소 찾기</button>
+        <div class="form-group">
+            <label>카테고리</label>
+            <select class="form-control" id="single-category">
+                <option value="카페">☕ 카페</option>
+                <option value="전시">🖼️ 전시</option>
+                <option value="산책">🌳 산책 (공원/강)</option>
+                <option value="영화">🍿 영화 (영화관/독립상영관)</option>
+                <option value="쇼핑">🛍️ 쇼핑</option>
+                <option value="맛집" selected>🍽️ 맛집</option>
+                <option value="체험">🎯 체험 (방탈출/공방)</option>
+                <option value="책">📚 책 (서점/도서관)</option>
+                <option value="음악">🎵 음악 (LP/청음샵)</option>
+            </select>
         </div>
+        <button class="btn-main btn-single" onclick="searchSinglePlace()">지도에서 찾기</button>
+    </div>
 
-        <!-- 2. 코스 추천 폼 -->
-        <div id="form-course" class="content-area">
-            <div class="form-group">
-                <label>위치 (동/역)</label>
-                <input type="text" class="form-control" id="course-location" value="성수동">
-            </div>
-            <div class="form-group">
-                <label>원하는 볼거리</label>
-                <select class="form-control" id="course-activity">
-                    <option value="전시">미술관/전시</option>
-                    <option value="산책">공원/산책</option>
-                    <option value="영화">영화</option>
-                    <option value="쇼핑">쇼핑</option>
-                    <option value="체험">체험/액티비티</option>
-                    <option value="책">서점/북카페</option>
-                    <option value="음악">청음샵/LP바</option>
-                </select>
-            </div>
-            <button class="btn-main btn-course" onclick="searchCourse()">지도에 풀코스 그리기 🚀</button>
+    <!-- 2. 코스 추천 폼 -->
+    <div id="form-course" class="content-area">
+        <div class="form-group">
+            <label>위치 (동/역)</label>
+            <input type="text" class="form-control" id="course-location" value="성수동">
         </div>
+        <div class="form-group">
+            <label>원하는 볼거리</label>
+            <select class="form-control" id="course-activity">
+                <option value="전시">미술관/전시</option>
+                <option value="산책">공원/산책</option>
+                <option value="영화">영화</option>
+                <option value="쇼핑">쇼핑</option>
+                <option value="체험">체험/액티비티</option>
+                <option value="책">서점/북카페</option>
+                <option value="음악">청음샵/LP바</option>
+            </select>
+        </div>
+        <button class="btn-main btn-course" onclick="searchCourse()">지도에 경로 그리기 🚀</button>
+    </div>
 
-        <!-- 3. 검색 결과 영역 -->
-        <div id="result-view" class="content-area">
-            <div class="result-header">
-                <h3 style="margin:0; font-size: 16px;" id="result-title">결과</h3>
-                <button class="btn-back" onclick="resetView()">◀ 다시 검색</button>
-            </div>
-            <div id="result-list"></div>
+    <!-- 3. 결과 뷰 -->
+    <div id="result-view" class="content-area">
+        <div class="result-header">
+            <h3 style="margin:0; font-size: 16px;" id="result-title">추천 결과</h3>
+            <button class="btn-back" onclick="resetView()">◀ 다시 검색</button>
         </div>
+        <div id="result-list"></div>
     </div>
 </div>
 
 <script>
     const categoryKeywords = {
-        "카페": ["카페", "디저트카페", "베이커리"],
+        "카페": ["카페", "디저트카페", "베이커리", "테마카페"],
         "전시": ["전시회", "미술관", "갤러리"],
-        "산책": ["공원", "산책로", "둘레길", "호수공원"],
-        "영화": ["영화관", "독립영화관"],
-        "쇼핑": ["편집샵", "소품샵", "복합쇼핑몰"],
+        "산책": ["공원", "산책로", "둘레길", "호수공원", "수목원"],
+        "영화": ["영화관", "독립영화관", "상영관"],
+        "쇼핑": ["편집샵", "소품샵", "복합쇼핑몰", "팝업스토어"],
         "맛집": ["맛집", "식당"],
-        "체험": ["방탈출", "아쿠아리움", "공방", "보드게임카페"],
-        "책": ["도서관", "독립서점", "북카페"],
-        "음악": ["청음샵", "LP바"]
+        "체험": ["방탈출", "아쿠아리움", "동물원", "공방", "보드게임카페"],
+        "책": ["도서관", "독립서점", "북카페", "서점"],
+        "음악": ["청음샵", "LP바", "뮤직바"]
     };
 
     let map, polyline;
-    let markers = [];
     let customOverlays = [];
 
-    // 지도 초기화 (가장 안전한 기본 방식)
+    // 지도 초기화
     window.onload = function() {
-        if (typeof kakao === 'undefined') {
-            alert("카카오 지도를 불러오지 못했습니다. 깃허브 페이지 도메인 설정을 확인해주세요.");
-            return;
-        }
-        
         const container = document.getElementById('map');
-        const options = { center: new kakao.maps.LatLng(37.5665, 126.9780), zoom: 7 };
+        const options = { center: new kakao.maps.LatLng(37.5665, 126.9780), zoom: 6 };
         map = new kakao.maps.Map(container, options);
     };
 
+    // 탭 전환 로직
     function switchTab(tabId) {
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         document.querySelectorAll('.content-area').forEach(c => c.classList.remove('active'));
@@ -232,6 +244,7 @@
         clearMap();
     }
 
+    // 결과 화면에서 다시 폼으로 돌아가기
     function resetView() {
         document.getElementById('result-view').classList.remove('active');
         document.getElementById('main-tabs').style.display = 'flex';
@@ -240,12 +253,14 @@
         clearMap();
     }
 
+    // 지도 위에 그려진 마커, 선 지우기
     function clearMap() {
         customOverlays.forEach(o => o.setMap(null));
         if (polyline) polyline.setMap(null);
         customOverlays = []; polyline = null;
     }
 
+    // 카카오 API 검색 프로미스
     function searchKakaoPlaces(query) {
         return new Promise((resolve) => {
             const ps = new kakao.maps.services.Places();
@@ -270,7 +285,7 @@
         document.getElementById('loading').style.display = 'none';
 
         if (results.length === 0) {
-            alert("검색 결과가 없습니다."); return;
+            alert("검색 결과가 없습니다. 동네를 조금 넓게 입력해보세요!"); return;
         }
 
         showResultView(`📍 ${location} 추천 장소`);
@@ -281,24 +296,28 @@
             const pos = new kakao.maps.LatLng(p.y, p.x);
             bounds.extend(pos);
 
+            // 지도 위 핀 그리기
             const content = `<div class="custom-marker">${p.place_name}</div>`;
-            const overlay = new kakao.maps.CustomOverlay({ position: pos, content: content, yAnchor: 1 });
+            const overlay = new kakao.maps.CustomOverlay({ position: pos, content: content, yAnchor: 1.5 });
             overlay.setMap(map);
             customOverlays.push(overlay);
 
+            // 💡 리스트 카드 (카카오맵 링크 추가)
             listHtml += `
                 <div class="place-card">
                     <h4 class="place-name">${p.place_name}</h4>
-                    <div style="font-size:13px; color:#666;">📍 ${p.road_address_name || p.address_name}</div>
+                    <div class="info-item">📍 ${p.road_address_name || p.address_name}</div>
+                    <div class="info-item">📂 ${p.category_name.split('>').pop()}</div>
+                    <a href="${p.place_url}" target="_blank" class="map-link">🔗 카카오맵에서 상세 보기</a>
                 </div>
             `;
         });
 
         document.getElementById('result-list').innerHTML = listHtml;
-        map.fitBounds(bounds); 
+        adjustMapBounds(bounds);
     }
 
-    // 2. 코스 검색 (맛집 -> 카페 -> 볼거리)
+    // 2. 풀코스 검색 (맛집 -> 카페 -> 볼거리) + 💡 이동 경로 선 그리기
     async function searchCourse() {
         const location = document.getElementById('course-location').value || '서울';
         const actCat = document.getElementById('course-activity').value;
@@ -308,6 +327,7 @@
         document.getElementById('loading').style.display = 'flex';
         clearMap();
 
+        // 3개 카테고리 동시 탐색
         const [foods, cafes, activities] = await Promise.all([
             searchKakaoPlaces(`${location} 맛집`),
             searchKakaoPlaces(`${location} 카페`),
@@ -317,7 +337,7 @@
         document.getElementById('loading').style.display = 'none';
 
         if (!foods.length || !cafes.length || !activities.length) {
-            alert("코스를 구성하기엔 동네 정보가 부족합니다!"); return;
+            alert("코스를 구성하기엔 동네 장소가 부족해요. 번화가 위주로 검색해보세요!"); return;
         }
 
         const selected = [
@@ -326,7 +346,7 @@
             { type: `3️⃣ 볼거리 (${actCat})`, data: activities[0] }
         ];
 
-        showResultView(`🗺️ ${location} 세트 코스`);
+        showResultView(`🗺️ ${location} 이동 경로`);
         
         const bounds = new kakao.maps.LatLngBounds();
         const linePath = [];
@@ -339,27 +359,35 @@
             linePath.push(pos);
             bounds.extend(pos);
 
+            // 지도 위 핀 그리기 (숫자 표기)
             const content = `<div class="custom-marker course">${index+1}. ${p.place_name}</div>`;
-            const overlay = new kakao.maps.CustomOverlay({ position: pos, content: content, yAnchor: 1 });
+            const overlay = new kakao.maps.CustomOverlay({ position: pos, content: content, yAnchor: 1.5 });
             overlay.setMap(map);
             customOverlays.push(overlay);
 
+            // 💡 리스트 카드 (카카오맵 링크 추가)
             listHtml += `
                 <div class="place-card">
-                    <div style="font-size:12px; font-weight:800; color:var(--primary); margin-bottom:4px;">${step.type}</div>
-                    <h4 class="place-name" style="color:var(--text-main); margin:0 0 5px 0;">${p.place_name}</h4>
-                    <div style="font-size:13px; color:#666;">📍 ${p.road_address_name || p.address_name}</div>
+                    <div style="font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;">${step.type}</div>
+                    <h4 class="place-name">${p.place_name}</h4>
+                    <div class="info-item">📍 ${p.road_address_name || p.address_name}</div>
+                    <a href="${p.place_url}" target="_blank" class="map-link">🔗 카카오맵에서 상세 보기</a>
                 </div>
             `;
         });
 
+        // 💡 1번 -> 2번 -> 3번 이동 경로(선) 그리기
         polyline = new kakao.maps.Polyline({
-            path: linePath, strokeWeight: 4, strokeColor: '#3182F6', strokeOpacity: 0.8, strokeStyle: 'dashed'
+            path: linePath,
+            strokeWeight: 5,
+            strokeColor: '#3182F6', // 파란색 선
+            strokeOpacity: 0.9,
+            strokeStyle: 'shortdash' // 점선 형태
         });
         polyline.setMap(map);
 
         document.getElementById('result-list').innerHTML = listHtml;
-        map.fitBounds(bounds, {paddingBottom: window.innerHeight * 0.6}); 
+        adjustMapBounds(bounds);
     }
 
     function showResultView(title) {
@@ -367,6 +395,18 @@
         document.getElementById('main-tabs').style.display = 'none';
         document.getElementById('result-title').innerText = title;
         document.getElementById('result-view').classList.add('active');
+    }
+
+    // 💡 패널에 지도가 가려지지 않게 여백을 주어 지도 시점 이동
+    function adjustMapBounds(bounds) {
+        // PC 화면일 땐 왼쪽 패널 공간만큼 띄우고, 모바일일 땐 아래쪽 바텀시트 공간만큼 띄움
+        const isMobile = window.innerWidth < 768;
+        map.fitBounds(bounds, {
+            paddingTop: 50,
+            paddingRight: 50,
+            paddingBottom: isMobile ? window.innerHeight * 0.65 : 50,
+            paddingLeft: isMobile ? 50 : 450
+        });
     }
 </script>
 
