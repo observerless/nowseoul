@@ -62,6 +62,9 @@
         .reason-box { background: #f8f9fa; padding: 12px; border-radius: 10px; margin-top: 12px; font-size: 13px; line-height: 1.5; color: #343a40; border: 1px solid #e9ecef; }
         .place-link { display: inline-block; margin-top: 10px; color: #667eea; text-decoration: none; font-weight: bold; font-size: 13px; }
     </style>
+
+    <!-- 💡 카카오 지도/장소 검색 SDK 불러오기 (보내주신 JavaScript 키 적용 완료) -->
+    <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=785a1e8c063181f82accb4dd23f8165a&libraries=services"></script>
 </head>
 <body>
 
@@ -111,66 +114,44 @@
 </div>
 
 <script>
-    // 카카오 REST API 키
-    const KAKAO_REST_API_KEY = '5c269bd228de3ace93ca462942703fff';
-
-    // 사용자의 기분에 따른 실제 검색 키워드 매핑
     const keywordMap = {
         "실내": ["만화카페", "보드게임카페", "미술관", "독립서점", "대형카페"],
         "야외": ["공원", "산책로", "수목원", "광장"],
         "액티비티": ["방탈출", "볼링장", "오락실", "코인노래방"]
     };
 
-    async function fetchRealPlaces() {
+    function fetchRealPlaces() {
         const location = document.getElementById('location').value || '서울';
         const pref = document.getElementById('pref').value;
         const budget = parseInt(document.getElementById('budget').value);
         const companion = document.getElementById('companion').value;
         
-        // 해당 기분에 맞는 랜덤 키워드 1개 선택
         const randomKeyword = keywordMap[pref][Math.floor(Math.random() * keywordMap[pref].length)];
         const searchQuery = `${location} ${randomKeyword}`;
 
         document.getElementById('loading').style.display = 'flex';
 
-        try {
-            // 카카오 REST API 원본 URL
-            const targetUrl = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(searchQuery)}&size=5`;
-            
-            // 💡 [핵심 해결책] 깃허브 페이지 등의 웹 프론트엔드 환경에서 발생하는 CORS 차단 우회를 위한 프록시 연결
-            const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`;
-
-            const response = await fetch(proxyUrl, {
-                method: 'GET',
-                headers: { 
-                    'Authorization': `KakaoAK ${KAKAO_REST_API_KEY}` 
-                }
-            });
-            
-            // 응답이 정상이 아닌 경우 방어
-            if (!response.ok) {
-                if (response.status === 403) {
-                    throw new Error("❌ 카카오 API 권한 오류(403)입니다!\n\n카카오 디벨로퍼스 -> [내 애플리케이션] -> [플랫폼] -> Web 플랫폼 도메인에\n'https://yerin05.github.io' 가 정확히 등록되어 있는지 확인해주세요.\n(맨 뒤의 하위 경로는 모두 지우셔야 합니다)");
-                }
-                throw new Error(`API 통신 에러가 발생했습니다. (상태 코드: ${response.status})`);
-            }
-
-            const data = await response.json();
-
-            // data.documents가 없거나 검색 결과가 0건인 경우
-            if (!data || !data.documents || data.documents.length === 0) {
-                alert("해당 조건에 맞는 장소를 찾지 못했어요. 위치나 조건을 바꿔보세요!");
-                return;
-            }
-
-            renderRealResults(data.documents, companion, budget, pref);
-
-        } catch (error) {
-            alert(error.message);
-            console.error("에러 상세 내용:", error);
-        } finally {
+        // 💡 카카오 공식 SDK 장소 검색 객체 사용 (CORS 에러 없이 바로 호출됨)
+        if (typeof kakao === 'undefined' || !kakao.maps || !kakao.maps.services) {
+            alert("카카오 지도 SDK를 로드하지 못했습니다. 키 설정 및 도메인 설정을 확인해주세요.");
             document.getElementById('loading').style.display = 'none';
+            return;
         }
+
+        const ps = new kakao.maps.services.Places();
+
+        ps.keywordSearch(searchQuery, function(data, status, pagination) {
+            document.getElementById('loading').style.display = 'none';
+
+            if (status === kakao.maps.services.Status.OK) {
+                // 검색된 데이터 중 상위 5개 표시
+                renderRealResults(data.slice(0, 5), companion, budget, pref);
+            } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
+                alert("해당 조건에 맞는 장소를 찾지 못했어요. 위치나 키워드를 바꿔보세요!");
+            } else {
+                alert("장소를 검색하는 중 오류가 발생했습니다.");
+            }
+        });
     }
 
     function renderRealResults(places, companion, budget, pref) {
