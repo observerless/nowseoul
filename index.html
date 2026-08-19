@@ -134,36 +134,41 @@
         document.getElementById('loading').style.display = 'flex';
 
         try {
-            // 카카오 서버에 데이터 요청
-            const response = await fetch(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(searchQuery)}&size=5`, {
-                headers: { 'Authorization': `KakaoAK ${KAKAO_REST_API_KEY}` }
+            // 카카오 REST API 원본 URL
+            const targetUrl = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(searchQuery)}&size=5`;
+            
+            // 💡 [핵심 해결책] 깃허브 페이지 등의 웹 프론트엔드 환경에서 발생하는 CORS 차단 우회를 위한 프록시 연결
+            const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`;
+
+            const response = await fetch(proxyUrl, {
+                method: 'GET',
+                headers: { 
+                    'Authorization': `KakaoAK ${KAKAO_REST_API_KEY}` 
+                }
             });
             
-            // 💡 [핵심 에러 방어] 응답이 정상이 아닌 경우 (403 권한 에러 등)
+            // 응답이 정상이 아닌 경우 방어
             if (!response.ok) {
                 if (response.status === 403) {
-                    throw new Error("❌ 카카오 API 권한 오류(403)입니다!\n\n카카오 디벨로퍼스 -> [내 애플리케이션] -> [플랫폼] -> Web 플랫폼 도메인에\n'https://yerin05.github.io' 가 정확히 등록되어 있는지 확인해주세요.\n(맨 뒤에 /nowseoul/ 같은 상세 경로는 모두 지워야 합니다!)");
+                    throw new Error("❌ 카카오 API 권한 오류(403)입니다!\n\n카카오 디벨로퍼스 -> [내 애플리케이션] -> [플랫폼] -> Web 플랫폼 도메인에\n'https://yerin05.github.io' 가 정확히 등록되어 있는지 확인해주세요.\n(맨 뒤의 하위 경로는 모두 지우셔야 합니다)");
                 }
                 throw new Error(`API 통신 에러가 발생했습니다. (상태 코드: ${response.status})`);
             }
 
             const data = await response.json();
 
-            // 💡 [핵심 에러 방어] data.documents 자체가 없거나 길이가 0일 때 방어
+            // data.documents가 없거나 검색 결과가 0건인 경우
             if (!data || !data.documents || data.documents.length === 0) {
-                alert("해당 조건에 맞는 장소를 찾지 못했어요. 위치를 바꿔보세요!");
-                document.getElementById('loading').style.display = 'none';
+                alert("해당 조건에 맞는 장소를 찾지 못했어요. 위치나 조건을 바꿔보세요!");
                 return;
             }
 
             renderRealResults(data.documents, companion, budget, pref);
 
         } catch (error) {
-            // 에러가 났을 때 화면이 멈추지 않고 원인을 알려줌
             alert(error.message);
             console.error("에러 상세 내용:", error);
         } finally {
-            // 무조건 로딩 화면 끄기
             document.getElementById('loading').style.display = 'none';
         }
     }
@@ -176,10 +181,11 @@
         resultList.innerHTML = ''; 
 
         places.forEach(place => {
-            const tags = place.category_name.split(' > ').map(t => `<span class="tag">#${t.trim()}</span>`).join('');
+            const tags = place.category_name ? place.category_name.split(' > ').map(t => `<span class="tag">#${t.trim()}</span>`).join('') : '';
             
             const estimatedCost = Math.floor(Math.random() * (budget * 0.8)) + (budget * 0.2);
             const formattedCost = Math.floor(estimatedCost / 1000) * 1000;
+            const categoryLast = place.category_name ? place.category_name.split('>').pop() : '추천 장소';
 
             const card = document.createElement('div');
             card.className = 'card';
@@ -193,7 +199,7 @@
                 <div class="info-row">
                     <span class="info-icon">📍</span>
                     <span class="info-label">실제주소:</span>
-                    <span class="info-text">${place.road_address_name || place.address_name}</span>
+                    <span class="info-text">${place.road_address_name || place.address_name || '주소 정보 없음'}</span>
                 </div>
                 <div class="info-row">
                     <span class="info-icon">💰</span>
@@ -202,7 +208,7 @@
                 </div>
                 <div class="reason-box">
                     <strong>💡 AI 추천 이유</strong><br>
-                    입력하신 예산(${budget.toLocaleString()}원) 안에서 ${companion} 보내기 딱 좋은 <b>${place.category_name.split('>').pop()}</b>입니다. 진짜 인터넷 지도 데이터 기반으로 가져왔어요!
+                    입력하신 예산(${budget.toLocaleString()}원) 안에서 ${companion} 보내기 딱 좋은 <b>${categoryLast}</b>입니다. 카카오 지도 실시간 데이터 기반으로 검색되었어요!
                 </div>
                 <a href="${place.place_url}" target="_blank" class="place-link">👉 카카오맵에서 상세 보기</a>
             `;
