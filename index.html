@@ -66,7 +66,7 @@
 <body>
 
 <div id="app">
-    <header>📍 서울에서 뭐 하지?</header>
+    <header>📍 지금서울 (Now Seoul)</header>
     
     <div id="loading">
         <div class="spinner"></div>
@@ -111,8 +111,7 @@
 </div>
 
 <script>
-    // 🔥 카카오 개발자 센터에서 발급받은 REST API 키를 여기에 넣으세요!
-    // (지금은 임시 작동을 막기 위한 빈칸입니다. 발급받아 문자열 안에 넣으면 바로 작동합니다.)
+    // 카카오 REST API 키
     const KAKAO_REST_API_KEY = '5c269bd228de3ace93ca462942703fff';
 
     // 사용자의 기분에 따른 실제 검색 키워드 매핑
@@ -123,30 +122,35 @@
     };
 
     async function fetchRealPlaces() {
-        if (KAKAO_REST_API_KEY === '5c269bd228de3ace93ca462942703fff') {
-            alert("API 키가 입력되지 않았습니다!\n코드 내의 KAKAO_REST_API_KEY 변수에 발급받은 키를 넣어주세요.");
-            return;
-        }
-
         const location = document.getElementById('location').value || '서울';
         const pref = document.getElementById('pref').value;
         const budget = parseInt(document.getElementById('budget').value);
         const companion = document.getElementById('companion').value;
         
-        // 해당 기분에 맞는 랜덤 키워드 1개 선택 (예: "강남역 만화카페")
+        // 해당 기분에 맞는 랜덤 키워드 1개 선택
         const randomKeyword = keywordMap[pref][Math.floor(Math.random() * keywordMap[pref].length)];
         const searchQuery = `${location} ${randomKeyword}`;
 
         document.getElementById('loading').style.display = 'flex';
 
         try {
-            // 인터넷(카카오 서버)에 실시간 데이터 요청
+            // 카카오 서버에 데이터 요청
             const response = await fetch(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(searchQuery)}&size=5`, {
                 headers: { 'Authorization': `KakaoAK ${KAKAO_REST_API_KEY}` }
             });
+            
+            // 💡 [핵심 에러 방어] 응답이 정상이 아닌 경우 (403 권한 에러 등)
+            if (!response.ok) {
+                if (response.status === 403) {
+                    throw new Error("❌ 카카오 API 권한 오류(403)입니다!\n\n카카오 디벨로퍼스 -> [내 애플리케이션] -> [플랫폼] -> Web 플랫폼 도메인에\n'https://yerin05.github.io' 가 정확히 등록되어 있는지 확인해주세요.\n(맨 뒤에 /nowseoul/ 같은 상세 경로는 모두 지워야 합니다!)");
+                }
+                throw new Error(`API 통신 에러가 발생했습니다. (상태 코드: ${response.status})`);
+            }
+
             const data = await response.json();
 
-            if (data.documents.length === 0) {
+            // 💡 [핵심 에러 방어] data.documents 자체가 없거나 길이가 0일 때 방어
+            if (!data || !data.documents || data.documents.length === 0) {
                 alert("해당 조건에 맞는 장소를 찾지 못했어요. 위치를 바꿔보세요!");
                 document.getElementById('loading').style.display = 'none';
                 return;
@@ -155,9 +159,11 @@
             renderRealResults(data.documents, companion, budget, pref);
 
         } catch (error) {
-            alert("데이터를 끌어오는 중 오류가 발생했습니다.");
-            console.error(error);
+            // 에러가 났을 때 화면이 멈추지 않고 원인을 알려줌
+            alert(error.message);
+            console.error("에러 상세 내용:", error);
         } finally {
+            // 무조건 로딩 화면 끄기
             document.getElementById('loading').style.display = 'none';
         }
     }
@@ -170,10 +176,8 @@
         resultList.innerHTML = ''; 
 
         places.forEach(place => {
-            // 카테고리를 잘라서 태그로 사용 (예: "문화,예술 > 미술관" -> ["문화,예술", "미술관"])
             const tags = place.category_name.split(' > ').map(t => `<span class="tag">#${t.trim()}</span>`).join('');
             
-            // 동적 예산 계산 (예산 이내로 대략적인 가격 설정)
             const estimatedCost = Math.floor(Math.random() * (budget * 0.8)) + (budget * 0.2);
             const formattedCost = Math.floor(estimatedCost / 1000) * 1000;
 
