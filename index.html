@@ -304,8 +304,54 @@
     }
 
     /* ---------------- 지오코딩: "성수동", "홍대입구역" → 좌표 ---------------- */
+    const REGION_WORDS = [
+        { ko: '서울', en: 'seoul' }, { ko: '부산', en: 'busan' }, { ko: '대구', en: 'daegu' },
+        { ko: '인천', en: 'incheon' }, { ko: '광주', en: 'gwangju' }, { ko: '대전', en: 'daejeon' },
+        { ko: '울산', en: 'ulsan' }, { ko: '세종', en: 'sejong' }, { ko: '경기', en: 'gyeonggi' },
+        { ko: '강원', en: 'gangwon' }, { ko: '충북', en: 'chungcheongbuk' }, { ko: '충남', en: 'chungcheongnam' },
+        { ko: '전북', en: 'jeollabuk' }, { ko: '전남', en: 'jeollanam' }, { ko: '경북', en: 'gyeongsangbuk' },
+        { ko: '경남', en: 'gyeongsangnam' }, { ko: '제주', en: 'jeju' }
+    ];
+
+    function detectRegionAsked(query) {
+        const lower = query.toLowerCase();
+        return REGION_WORDS.find(r => query.indexOf(r.ko) !== -1 || lower.indexOf(r.en) !== -1) || null;
+    }
+
+    // 후보 중 가장 적합한 위치를 고른다 (서울 중심 · 장소형 · 이름 일치 순)
+    function pickBest(items, query, regionAsked) {
+        if (!items.length) return null;
+        return items
+            .map(it => ({ it: it, s: scoreItem(it, query, regionAsked) }))
+            .sort((a, b) => b.s - a.s)[0].it;
+    }
+
+    function scoreItem(it, query, regionAsked) {
+        const name = (it.name || '').replace(/\s+/g, '').toLowerCase();
+        const q = query.replace(/\s+/g, '').toLowerCase();
+        let s = 0;
+
+        if (name && name === q) s += 10;
+        else if (name && q && name.indexOf(q) === 0) s += 5;
+
+        if (it.kind === 'place') s += 6;
+        else if (it.kind === 'boundary') s += 5;
+        else if (it.kind === 'railway' || it.kind === 'station' || it.kind === 'public_transport') s += 4;
+
+        const d = distanceMeters(SEOUL_CENTER.lat, SEOUL_CENTER.lon, it.lat, it.lon);
+        if (d <= 25000) s += 6;
+        else if (d > 60000 && !regionAsked) s -= 5;
+
+        if (regionAsked) {
+            const region = (it.region || '').toLowerCase();
+            if (region.indexOf(regionAsked.ko) !== -1 || region.indexOf(regionAsked.en) !== -1) s += 8;
+        }
+        return s;
+    }
+
     async function geocodePlace(query) {
         const q = (query || '').trim() || '서울';
+        const regionAsked = detectRegionAsked(q);
 
         // 1) Photon (서울 중심 바이어스)
         try {
@@ -316,53 +362,40 @@
             const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
             if (res.ok) {
                 const j = await res.json();
-                const feats = j.features || [];
-                if (feats.length) {
-                    const best = feats
-                        .map(f => ({ f: f, s: scoreFeature(f, q) }))
-                        .sort((a, b) => b.s - a.s)[0].f;
-                    const c = best.geometry.coordinates;
-                    return {
-                        lat: Number(c[1]), lon: Number(c[0]),
-                        label: best.properties.name || q
-                    };
-                }
+                const items = (j.features || [])
+                    .filter(f => f.geometry && f.geometry.type === 'Point' && f.geometry.coordinates)
+                    .map(f => {
+                        const p = f.properties || {};
+                        const c = f.geometry.coordinates;
+                        return {
+                            name: p.name || '',
+                            kind: p.osm_key || '',
+                            region: [p.state, p.city, p.county, p.district, p.locality].filter(Boolean).join(' '),
+                            lat: Number(c[1]), lon: Number(c[0])
+                        };
+                    });
+                const best = pickBest(items, q, regionAsked);
+                if (best) return { lat: best.lat, lon: best.lon, label: best.name || q };
             }
         } catch (e) { console.warn('Photon 지오코딩 실패:', e); }
 
         // 2) Nominatim
         try {
             const url = NOMINATIM + '?' + new URLSearchParams({
-                q: q, format: 'jsonv2', limit: '5', 'accept-language': 'ko'
+                q: q, format: 'jsonv2', limit: '10', 'accept-language': 'ko'
             }).toString();
             const list = await nominatimFetch(url);
-            if (list && list.length) {
-                return { lat: Number(list[0].lat), lon: Number(list[0].lon), label: list[0].name || q };
-            }
+            const items = (list || []).filter(i => i && i.lat && i.lon).map(i => ({
+                name: i.name || '',
+                kind: i.category || '',
+                region: i.display_name || '',
+                lat: Number(i.lat), lon: Number(i.lon)
+            }));
+            const best = pickBest(items, q, regionAsked);
+            if (best) return { lat: best.lat, lon: best.lon, label: best.name || q };
         } catch (e) { console.warn('Nominatim 지오코딩 실패:', e); }
 
         return null;
-    }
-
-    function scoreFeature(f, query) {
-        const p = f.properties || {};
-        const name = p.name || '';
-        let s = 0;
-        if (name === query) s += 8;
-        else if (name.indexOf(query) === 0) s += 4;
-        if (p.osm_key === 'place') s += 6;
-        if (p.osm_key === 'boundary') s += 5;
-        if (p.osm_key === 'railway' || p.osm_value === 'station' || p.osm_value === 'halt') s += 4;
-
-        const region = [p.state, p.city, p.county, p.district, p.locality].filter(Boolean).join(' ');
-        const regions = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
-        const asked = regions.find(r => query.indexOf(r) !== -1);
-        if (asked) {
-            if (region.indexOf(asked) !== -1) s += 6;
-        } else if (region.indexOf('서울') !== -1) {
-            s += 5;
-        }
-        return s;
     }
 
     /* ---------------- Nominatim 호출 (1초에 1회 제한 준수) ---------------- */
