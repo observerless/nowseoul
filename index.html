@@ -375,7 +375,7 @@
                         };
                     });
                 const best = pickBest(items, q, regionAsked);
-                if (best) return { lat: best.lat, lon: best.lon, label: best.name || q };
+                if (best) return { lat: best.lat, lon: best.lon, label: displayLabel(best.name, q) };
             }
         } catch (e) { console.warn('Photon 지오코딩 실패:', e); }
 
@@ -392,10 +392,17 @@
                 lat: Number(i.lat), lon: Number(i.lon)
             }));
             const best = pickBest(items, q, regionAsked);
-            if (best) return { lat: best.lat, lon: best.lon, label: best.name || q };
+            if (best) return { lat: best.lat, lon: best.lon, label: displayLabel(best.name, q) };
         } catch (e) { console.warn('Nominatim 지오코딩 실패:', e); }
 
         return null;
+    }
+
+    // 한국어로 검색했는데 영문 이름만 오면(Photon 지역화) 입력값을 그대로 라벨로
+    function displayLabel(name, query) {
+        if (!name) return query;
+        if (/[가-힣]/.test(query) && !/[가-힣]/.test(name)) return query;
+        return name;
     }
 
     /* ---------------- Nominatim 호출 (1초에 1회 제한 준수) ---------------- */
