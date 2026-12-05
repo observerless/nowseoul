@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>지금서울 - 맞춤 추천 & 코스 플래너</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
-        
+
         :root {
             --primary: #3182F6;
             --primary-hover: #1B64DA;
@@ -20,14 +22,15 @@
         body, html {
             margin: 0; padding: 0; width: 100%; height: 100%;
             font-family: 'Pretendard', -apple-system, sans-serif;
-            overflow: hidden; 
+            overflow: hidden;
         }
 
         /* 배경 지도 (전체 화면) */
         #map {
             position: absolute; top: 0; left: 0;
-            width: 100%; height: 100%; z-index: 1;
+            width: 100%; height: 100%; z-index: 1; background: #E9ECEF;
         }
+        .leaflet-control-attribution { font-size: 10px !important; background: rgba(255,255,255,0.8) !important; }
 
         /* UI 패널 */
         #ui-panel {
@@ -44,7 +47,7 @@
                 top: 0; left: 0; width: 400px; height: 100%;
                 border-radius: 0; border-right: 1px solid var(--border-color);
             }
-            .drag-handle { display: none; } 
+            .drag-handle { display: none; }
         }
 
         /* 📱 모바일 앱 화면 */
@@ -83,6 +86,7 @@
         .form-control {
             width: 100%; padding: 12px; border: 1px solid var(--border-color);
             border-radius: 8px; font-size: 14px; background-color: #F9FAFB; outline: none;
+            box-sizing: border-box;
         }
         .form-control:focus { border-color: var(--primary); background-color: #FFF; }
 
@@ -104,7 +108,11 @@
         }
         .place-name { font-size: 16px; font-weight: 700; margin: 0 0 6px 0; color: var(--text-main); }
         .info-item { font-size: 13px; color: #4E5968; margin-bottom: 4px; }
-        
+        .error-box {
+            background: #FFF5F5; border: 1px solid #FFE0E0; color: #B42318;
+            border-radius: 12px; padding: 14px; font-size: 13px; line-height: 1.5;
+        }
+
         .map-link {
             display: block; text-align: center; margin-top: 12px; padding: 10px;
             background-color: #E8F3FF; color: var(--primary); text-decoration: none;
@@ -113,14 +121,16 @@
         .map-link:hover { background-color: #D0E4FF; }
 
         /* 커스텀 마커(지도 핀) 디자인 */
+        .pin-wrap { background: none; border: none; }
+        .pin-inner { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 6px)); }
         .custom-marker {
             background-color: var(--primary); color: white;
             padding: 8px 14px; border-radius: 20px; font-weight: 700; font-size: 13px;
             border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.4); white-space: nowrap;
-            position: relative; top: -15px;
         }
         /* 코스용 마커 색상 */
         .custom-marker.course { background-color: #333D4B; }
+        .center-dot { width: 14px; height: 14px; border-radius: 50%; background: #FF6B6B; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(255,107,107,0.35); }
 
         #loading {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -129,23 +139,25 @@
         }
         .spinner { width: 40px; height: 40px; border: 4px solid #E5E8EB; border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 10px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #loading-sub { font-size: 12px; color: var(--text-sub); font-weight: 600; margin-top: 6px; }
     </style>
-
-    <!-- 카카오 지도 SDK -->
-    <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=785a1e8c063181f82accb4dd23f8165a&libraries=services"></script>
 </head>
 <body>
 
 <div id="map"></div>
-<div id="loading"><div class="spinner"></div>데이터 탐색 중...</div>
+<div id="loading">
+    <div class="spinner"></div>
+    <div id="loading-text">데이터 탐색 중...</div>
+    <div id="loading-sub">OpenStreetMap · Nominatim</div>
+</div>
 
 <div id="ui-panel">
     <div class="drag-handle"></div>
     <header>📍 지금서울 지도</header>
-    
+
     <div class="tabs" id="main-tabs">
-        <div class="tab active" onclick="switchTab('single')">장소 추천</div>
-        <div class="tab" onclick="switchTab('course')">세트 코스</div>
+        <div class="tab active" onclick="switchTab('single', this)">장소 추천</div>
+        <div class="tab" onclick="switchTab('course', this)">세트 코스</div>
     </div>
 
     <!-- 1. 단일 추천 폼 -->
@@ -203,32 +215,65 @@
 </div>
 
 <script>
-    const categoryKeywords = {
-        "카페": ["카페", "디저트카페", "베이커리", "테마카페"],
-        "전시": ["전시회", "미술관", "갤러리"],
-        "산책": ["공원", "산책로", "둘레길", "호수공원", "수목원"],
-        "영화": ["영화관", "독립영화관", "상영관"],
-        "쇼핑": ["편집샵", "소품샵", "복합쇼핑몰", "팝업스토어"],
-        "맛집": ["맛집", "식당"],
-        "체험": ["방탈출", "아쿠아리움", "동물원", "공방", "보드게임카페"],
-        "책": ["도서관", "독립서점", "북카페", "서점"],
-        "음악": ["청음샵", "LP바", "뮤직바"]
+    /* =====================================================================
+       지금서울 — 카카오/네이버 API 키 없이 동작하는 지도 구성
+       · 지도/타일: Leaflet + OpenStreetMap (CartoDB Positron)
+       · 장소 검색: OpenStreetMap Nominatim (카테고리 + 반경 검색)
+       · 위치 지오코딩: Photon (komoot) → Nominatim 순서로 시도
+       ===================================================================== */
+    const SEOUL_CENTER = { lat: 37.5665, lon: 126.9780 };
+    const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+    const PHOTON = 'https://photon.komoot.io/api/';
+
+    // 카테고리 → Nominatim 특수 검색어(앞에서부터 시도, 결과가 적으면 다음 것도)
+    const CATEGORY_PHRASES = {
+        "카페": ["cafe", "ice_cream"],
+        "전시": ["gallery", "museum"],
+        "산책": ["park", "garden"],
+        "영화": ["cinema"],
+        "쇼핑": ["mall", "department_store"],
+        "맛집": ["restaurant", "fast_food"],
+        "체험": ["arts_centre", "theatre"],
+        "책": ["library", "books"],
+        "음악": ["music_shop", "bar"]
     };
 
-    let map, polyline;
-    let customOverlays = [];
+    let map, polyline = null;
+    let customMarkers = [];
+    let centerMarker = null;
+    let currentTab = 'single';
 
-    window.onload = function() {
-        const container = document.getElementById('map');
-        const options = { center: new kakao.maps.LatLng(37.5665, 126.9780), zoom: 6 };
-        map = new kakao.maps.Map(container, options);
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    window.onload = function () {
+        map = L.map('map', { zoomControl: false }).setView([SEOUL_CENTER.lat, SEOUL_CENTER.lon], 12);
+        L.control.zoom({ position: 'topright' }).addTo(map);
+
+        const carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            subdomains: 'abcd',
+            maxZoom: 20,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>'
+        });
+        const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
+        });
+        carto.addTo(map);
+        let fallbackUsed = false;
+        carto.on('tileerror', function () {
+            if (fallbackUsed) return;
+            fallbackUsed = true;
+            map.removeLayer(carto);
+            osm.addTo(map);
+        });
     };
 
-    function switchTab(tabId) {
+    function switchTab(tabId, el) {
+        currentTab = tabId;
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        (el || event.currentTarget).classList.add('active');
         document.querySelectorAll('.content-area').forEach(c => c.classList.remove('active'));
-        event.target.classList.add('active');
-        document.getElementById(`form-${tabId}`).classList.add('active');
+        document.getElementById('form-' + tabId).classList.add('active');
         document.getElementById('main-tabs').style.display = 'flex';
         clearMap();
     }
@@ -236,140 +281,323 @@
     function resetView() {
         document.getElementById('result-view').classList.remove('active');
         document.getElementById('main-tabs').style.display = 'flex';
-        const activeTab = document.querySelector('.tab.active').innerText.includes('단일') ? 'form-single' : 'form-course';
-        document.getElementById(activeTab).classList.add('active');
+        document.querySelectorAll('.content-area').forEach(c => c.classList.remove('active'));
+        document.getElementById('form-' + currentTab).classList.add('active');
         clearMap();
     }
 
     function clearMap() {
-        customOverlays.forEach(o => o.setMap(null));
-        if (polyline) polyline.setMap(null);
-        customOverlays = []; polyline = null;
+        customMarkers.forEach(m => map.removeLayer(m));
+        customMarkers = [];
+        if (polyline) { map.removeLayer(polyline); polyline = null; }
+        if (centerMarker) { map.removeLayer(centerMarker); centerMarker = null; }
     }
 
-    function searchKakaoPlaces(query) {
-        return new Promise((resolve) => {
-            const ps = new kakao.maps.services.Places();
-            ps.keywordSearch(query, (data, status) => {
-                if (status === kakao.maps.services.Status.OK) resolve(data);
-                else resolve([]);
+    function showLoading(text) {
+        document.getElementById('loading').style.display = 'flex';
+        document.getElementById('loading-text').innerText = text || '데이터 탐색 중...';
+    }
+    function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    /* ---------------- 지오코딩: "성수동", "홍대입구역" → 좌표 ---------------- */
+    async function geocodePlace(query) {
+        const q = (query || '').trim() || '서울';
+
+        // 1) Photon (서울 중심 바이어스)
+        try {
+            const url = PHOTON + '?' + new URLSearchParams({
+                q: q, limit: '10',
+                lat: String(SEOUL_CENTER.lat), lon: String(SEOUL_CENTER.lon)
+            }).toString();
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (res.ok) {
+                const j = await res.json();
+                const feats = j.features || [];
+                if (feats.length) {
+                    const best = feats
+                        .map(f => ({ f: f, s: scoreFeature(f, q) }))
+                        .sort((a, b) => b.s - a.s)[0].f;
+                    const c = best.geometry.coordinates;
+                    return {
+                        lat: Number(c[1]), lon: Number(c[0]),
+                        label: best.properties.name || q
+                    };
+                }
+            }
+        } catch (e) { console.warn('Photon 지오코딩 실패:', e); }
+
+        // 2) Nominatim
+        try {
+            const url = NOMINATIM + '?' + new URLSearchParams({
+                q: q, format: 'jsonv2', limit: '5', 'accept-language': 'ko'
+            }).toString();
+            const list = await nominatimFetch(url);
+            if (list && list.length) {
+                return { lat: Number(list[0].lat), lon: Number(list[0].lon), label: list[0].name || q };
+            }
+        } catch (e) { console.warn('Nominatim 지오코딩 실패:', e); }
+
+        return null;
+    }
+
+    function scoreFeature(f, query) {
+        const p = f.properties || {};
+        const name = p.name || '';
+        let s = 0;
+        if (name === query) s += 8;
+        else if (name.indexOf(query) === 0) s += 4;
+        if (p.osm_key === 'place') s += 6;
+        if (p.osm_key === 'boundary') s += 5;
+        if (p.osm_key === 'railway' || p.osm_value === 'station' || p.osm_value === 'halt') s += 4;
+
+        const region = [p.state, p.city, p.county, p.district, p.locality].filter(Boolean).join(' ');
+        const regions = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+        const asked = regions.find(r => query.indexOf(r) !== -1);
+        if (asked) {
+            if (region.indexOf(asked) !== -1) s += 6;
+        } else if (region.indexOf('서울') !== -1) {
+            s += 5;
+        }
+        return s;
+    }
+
+    /* ---------------- Nominatim 호출 (1초에 1회 제한 준수) ---------------- */
+    let lastNominatimCall = 0;
+    const nominatimCache = new Map();
+
+    async function nominatimFetch(url) {
+        if (nominatimCache.has(url)) return nominatimCache.get(url);
+        const wait = 1100 - (Date.now() - lastNominatimCall);
+        if (wait > 0) await sleep(wait);
+        lastNominatimCall = Date.now();
+        const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) throw new Error('Nominatim HTTP ' + res.status);
+        const data = await res.json();
+        nominatimCache.set(url, data);
+        return data;
+    }
+
+    function bboxAround(lat, lon, km) {
+        const dLat = km / 111.0;
+        const dLon = km / (111.0 * Math.cos(lat * Math.PI / 180));
+        // Nominatim viewbox = left,top,right,bottom
+        return [lon - dLon, lat + dLat, lon + dLon, lat - dLat].map(v => v.toFixed(6)).join(',');
+    }
+
+    async function nominatimPlaces(phrase, center, km) {
+        const url = NOMINATIM + '?' + new URLSearchParams({
+            q: '[' + phrase + ']',
+            format: 'jsonv2',
+            limit: '30',
+            bounded: '1',
+            viewbox: bboxAround(center.lat, center.lon, km),
+            'accept-language': 'ko'
+        }).toString();
+        const list = await nominatimFetch(url);
+        return toPlaces(list, center);
+    }
+
+    function toPlaces(list, center) {
+        return (list || [])
+            .filter(item => item && item.lat && item.lon)
+            .map(item => {
+                const parts = (item.display_name || '').split(', ')
+                    .filter(p => p && p !== item.name && p !== '대한민국' && !/^\d{5}$/.test(p));
+                const lat = Number(item.lat), lon = Number(item.lon);
+                return {
+                    id: item.osm_type + '/' + item.osm_id,
+                    name: item.name || parts[0] || '이름 없는 장소',
+                    lat: lat, lon: lon,
+                    address: parts.join(' '),
+                    dist: distanceMeters(center.lat, center.lon, lat, lon),
+                    osmUrl: 'https://www.openstreetmap.org/' + item.osm_type + '/' + item.osm_id
+                };
             });
+    }
+
+    function distanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function dedupePlaces(places) {
+        const seen = new Set();
+        return places.filter(p => {
+            if (seen.has(p.id)) return false;
+            seen.add(p.id);
+            return true;
         });
     }
 
-    // 1. 단일 장소 마커 찍기
-    async function searchSinglePlace() {
-        const location = document.getElementById('single-location').value || '서울';
-        const cat = document.getElementById('single-category').value;
-        const keywords = categoryKeywords[cat];
-        const query = `${location} ${keywords[Math.floor(Math.random() * keywords.length)]}`;
+    // 카테고리 하나를 검색 (특수 검색어를 순서대로, 결과가 충분하면 중단)
+    async function searchCategory(category, center, km) {
+        const phrases = CATEGORY_PHRASES[category] || ['cafe'];
+        let all = [];
+        for (const phrase of phrases) {
+            try {
+                const got = await nominatimPlaces(phrase, center, km);
+                all = all.concat(got);
+            } catch (e) {
+                console.warn('장소 검색 실패 [' + phrase + ']:', e);
+            }
+            if (dedupePlaces(all).length >= 5) break;
+        }
+        return dedupePlaces(all).sort((a, b) => a.dist - b.dist);
+    }
 
-        document.getElementById('loading').style.display = 'flex';
+    /* ---------------- 1. 단일 장소 마커 찍기 ---------------- */
+    async function searchSinglePlace() {
+        const location = document.getElementById('single-location').value.trim() || '서울';
+        const cat = document.getElementById('single-category').value;
+
+        showLoading(`"${location}" 주변 ${cat} 찾는 중...`);
         clearMap();
 
-        const results = await searchKakaoPlaces(query);
-        document.getElementById('loading').style.display = 'none';
-
-        if (results.length === 0) {
-            alert("검색 결과가 없습니다. 동네를 조금 넓게 입력해보세요!"); return;
+        const center = await geocodePlace(location);
+        if (!center) {
+            hideLoading();
+            showError('"' + location + '" 위치를 찾지 못했어요. "성수동", "홍대입구역"처럼 동네나 역 이름으로 다시 입력해보세요.');
+            return;
         }
+
+        const places = (await searchCategory(cat, center, 1.2)).slice(0, 5);
+        hideLoading();
 
         showResultView(`📍 ${location} 추천 장소`);
-        const bounds = new kakao.maps.LatLngBounds();
-        let listHtml = "";
 
-        results.slice(0, 5).forEach((p) => {
-            const pos = new kakao.maps.LatLng(Number(p.y), Number(p.x));
-            bounds.extend(pos);
-
-            // 지도 핀 (커스텀 오버레이)
-            const content = `<div class="custom-marker">${p.place_name}</div>`;
-            const overlay = new kakao.maps.CustomOverlay({ position: pos, content: content });
-            overlay.setMap(map);
-            customOverlays.push(overlay);
-
-            listHtml += `
-                <div class="place-card">
-                    <h4 class="place-name">${p.place_name}</h4>
-                    <div class="info-item">📍 ${p.road_address_name || p.address_name}</div>
-                    <a href="${p.place_url}" target="_blank" class="map-link">🔗 카카오맵에서 상세 보기</a>
-                </div>
-            `;
-        });
-
-        document.getElementById('result-list').innerHTML = listHtml;
-        adjustMapBounds(bounds); // 올바른 줌인 명령어 호출
-    }
-
-    // 2. 코스 선 잇기
-    async function searchCourse() {
-        const location = document.getElementById('course-location').value || '서울';
-        const actCat = document.getElementById('course-activity').value;
-        const actKeywords = categoryKeywords[actCat];
-        const randomAct = actKeywords[Math.floor(Math.random() * actKeywords.length)];
-
-        document.getElementById('loading').style.display = 'flex';
-        clearMap();
-
-        const [foods, cafes, activities] = await Promise.all([
-            searchKakaoPlaces(`${location} 맛집`),
-            searchKakaoPlaces(`${location} 카페`),
-            searchKakaoPlaces(`${location} ${randomAct}`)
-        ]);
-
-        document.getElementById('loading').style.display = 'none';
-
-        if (!foods.length || !cafes.length || !activities.length) {
-            alert("코스를 구성하기엔 동네 장소가 부족해요. 번화가 위주로 검색해보세요!"); return;
+        if (!places.length) {
+            showError(`"${location}" 주변에서 ${cat} 장소를 찾지 못했어요. 조금 넓은 동네 이름으로 다시 검색해보세요.`);
+            drawCenter(center);
+            map.setView([center.lat, center.lon], 15);
+            return;
         }
 
+        drawCenter(center);
+        places.forEach(p => addPin(p, p.name, false));
+        fitToPoints([[center.lat, center.lon]].concat(places.map(p => [p.lat, p.lon])));
+
+        document.getElementById('result-list').innerHTML = places.map(p => `
+            <div class="place-card">
+                <h4 class="place-name">${esc(p.name)}</h4>
+                <div class="info-item">📍 ${esc(p.address || '주소 정보 없음')}</div>
+                <div class="info-item">🚶 중심에서 ${formatDistance(p.dist)}</div>
+                <a href="${p.osmUrl}" target="_blank" class="map-link">🔗 OpenStreetMap에서 상세 보기</a>
+            </div>
+        `).join('');
+    }
+
+    /* ---------------- 2. 코스 선 잇기 ---------------- */
+    async function searchCourse() {
+        const location = document.getElementById('course-location').value.trim() || '서울';
+        const actCat = document.getElementById('course-activity').value;
+
+        showLoading(`"${location}" 코스를 짜는 중...`);
+        clearMap();
+
+        const center = await geocodePlace(location);
+        if (!center) {
+            hideLoading();
+            showError('"' + location + '" 위치를 찾지 못했어요. "성수동", "홍대입구역"처럼 동네나 역 이름으로 다시 입력해보세요.');
+            return;
+        }
+
+        document.getElementById('loading-text').innerText = '맛집 찾는 중...';
+        const foods = await searchCategory('맛집', center, 1.5);
+        document.getElementById('loading-text').innerText = '카페 찾는 중...';
+        const cafes = await searchCategory('카페', center, 1.5);
+        document.getElementById('loading-text').innerText = `${actCat} 장소 찾는 중...`;
+        const acts = await searchCategory(actCat, center, 2.0);
+        hideLoading();
+
+        if (!foods.length || !cafes.length || !acts.length) {
+            showResultView(`🗺️ ${location} 이동 경로`);
+            showError('코스를 구성하기엔 장소가 부족해요. 번화가 위주로 검색하거나 다른 볼거리를 골라보세요.');
+            drawCenter(center);
+            map.setView([center.lat, center.lon], 15);
+            return;
+        }
+
+        const used = new Set();
+        const pick = (list) => {
+            const found = list.find(p => !used.has(p.id)) || list[0];
+            used.add(found.id);
+            return found;
+        };
         const selected = [
-            { type: "1️⃣ 밥 (맛집)", data: foods[0] },
-            { type: "2️⃣ 디저트 (카페)", data: cafes[0] },
-            { type: `3️⃣ 볼거리 (${actCat})`, data: activities[0] }
+            { type: '1️⃣ 밥 (맛집)', data: pick(foods) },
+            { type: '2️⃣ 디저트 (카페)', data: pick(cafes) },
+            { type: `3️⃣ 볼거리 (${actCat})`, data: pick(acts) }
         ];
 
         showResultView(`🗺️ ${location} 이동 경로`);
-        
-        const bounds = new kakao.maps.LatLngBounds();
-        const linePath = [];
-        let listHtml = "";
+        drawCenter(center);
 
+        const linePath = [];
         selected.forEach((step, index) => {
             const p = step.data;
-            const pos = new kakao.maps.LatLng(Number(p.y), Number(p.x));
-            
-            linePath.push(pos);
-            bounds.extend(pos);
-
-            // 코스 핀 (1,2,3 숫자 포함)
-            const content = `<div class="custom-marker course">${index+1}. ${p.place_name}</div>`;
-            const overlay = new kakao.maps.CustomOverlay({ position: pos, content: content });
-            overlay.setMap(map);
-            customOverlays.push(overlay);
-
-            listHtml += `
-                <div class="place-card">
-                    <div style="font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;">${step.type}</div>
-                    <h4 class="place-name">${p.place_name}</h4>
-                    <div class="info-item">📍 ${p.road_address_name || p.address_name}</div>
-                    <a href="${p.place_url}" target="_blank" class="map-link">🔗 카카오맵에서 상세 보기</a>
-                </div>
-            `;
+            linePath.push([p.lat, p.lon]);
+            addPin(p, `${index + 1}. ${p.name}`, true);
         });
 
-        // 지도 위에 1->2->3 경로 선 그리기
-        polyline = new kakao.maps.Polyline({
-            path: linePath,
-            strokeWeight: 5,
-            strokeColor: '#3182F6',
-            strokeOpacity: 0.9,
-            strokeStyle: 'shortdash'
-        });
-        polyline.setMap(map);
+        polyline = L.polyline(linePath, {
+            color: '#3182F6', weight: 5, opacity: 0.9, dashArray: '8 8'
+        }).addTo(map);
 
-        document.getElementById('result-list').innerHTML = listHtml;
-        adjustMapBounds(bounds); // 올바른 줌인 명령어 호출
+        fitToPoints([linePath[0], linePath[1], linePath[2]]);
+
+        document.getElementById('result-list').innerHTML = selected.map(step => {
+            const p = step.data;
+            return `
+            <div class="place-card">
+                <div style="font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;">${esc(step.type)}</div>
+                <h4 class="place-name">${esc(p.name)}</h4>
+                <div class="info-item">📍 ${esc(p.address || '주소 정보 없음')}</div>
+                <div class="info-item">🚶 중심에서 ${formatDistance(p.dist)}</div>
+                <a href="${p.osmUrl}" target="_blank" class="map-link">🔗 OpenStreetMap에서 상세 보기</a>
+            </div>`;
+        }).join('');
+    }
+
+    /* ---------------- 지도 그리기 도우미 ---------------- */
+    function addPin(place, label, isCourse) {
+        const icon = L.divIcon({
+            className: 'pin-wrap',
+            html: `<div class="pin-inner"><div class="custom-marker ${isCourse ? 'course' : ''}">${esc(label)}</div></div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
+        });
+        const marker = L.marker([place.lat, place.lon], { icon: icon, title: place.name }).addTo(map);
+        customMarkers.push(marker);
+    }
+
+    function drawCenter(center) {
+        centerMarker = L.marker([center.lat, center.lon], {
+            icon: L.divIcon({ className: 'pin-wrap', html: '<div class="center-dot"></div>', iconSize: [0, 0], iconAnchor: [0, 0] }),
+            title: center.label
+        }).addTo(map);
+    }
+
+    function fitToPoints(points) {
+        if (!points.length) return;
+        const isMobile = window.innerWidth < 768;
+        const paddingTopLeft = isMobile ? [30, 60] : [450, 60];
+        const paddingBottomRight = isMobile ? [30, Math.round(window.innerHeight * 0.62)] : [60, 60];
+        map.fitBounds(L.latLngBounds(points), {
+            paddingTopLeft: paddingTopLeft,
+            paddingBottomRight: paddingBottomRight,
+            maxZoom: 16
+        });
+    }
+
+    function formatDistance(m) {
+        return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(1) + 'km';
     }
 
     function showResultView(title) {
@@ -379,17 +607,8 @@
         document.getElementById('result-view').classList.add('active');
     }
 
-    // 💡 오류 수정 부분: 카카오 API의 정확한 줌인(Bounds) 함수 적용
-    function adjustMapBounds(bounds) {
-        const isMobile = window.innerWidth < 768;
-        
-        // setBounds(영역, 상단여백, 우측여백, 하단여백, 좌측여백)
-        const paddingTop = 50;
-        const paddingRight = 50;
-        const paddingBottom = isMobile ? window.innerHeight * 0.65 : 50; // 모바일일때 바텀시트 위로 지도를 올림
-        const paddingLeft = isMobile ? 50 : 450; // PC일때 사이드바 우측으로 지도를 밈
-
-        map.setBounds(bounds, paddingTop, paddingRight, paddingBottom, paddingLeft);
+    function showError(message) {
+        document.getElementById('result-list').innerHTML = `<div class="error-box">${esc(message)}</div>`;
     }
 </script>
 
